@@ -2,14 +2,15 @@
 // group walks at every township's park. Everyone sees every township; the
 // Social tab filters to "All parks" or "My park" on the phone.
 // Tables: cheers, meetups, meetup_members (migration-social.sql),
-// posts, post_cheers + the post-photos bucket (migration-posts.sql).
+// posts, post_cheers + the post-photos bucket (migration-posts.sql),
+// replies on any post or shared walk (migration-replies.sql).
 // Demo posts and demo walks keep their cheers and joins on this phone only.
 import { supabase } from "./supabase";
 import { startOfDay } from "./scoring";
 import { decodeHome } from "./townships";
 
 const KEY = "fq_social_v1";
-const store = () => ({ cheers: {}, joins: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") });
+const store = () => ({ cheers: {}, joins: {}, replies: {}, ...JSON.parse(localStorage.getItem(KEY) || "{}") });
 const save = (s) => localStorage.setItem(KEY, JSON.stringify(s));
 const today = () => startOfDay();
 
@@ -116,6 +117,63 @@ export async function setCheer(post, meId, on) {
   const { error } = on
     ? await supabase.from(table).insert({ [col]: post.id, user_id: meId })
     : await supabase.from(table).delete().eq(col, post.id).eq("user_id", meId);
+  return !error;
+}
+
+// ---- Replies ----------------------------------------------------------
+
+const keyOf = (item) => `${item.kind}:${item.id}`;
+const targetCol = (item) => (item.kind === "post" ? "post_id" : "activity_id");
+
+// Attach every reply (oldest first) to the feed items, with repliers' photos.
+export async function withReplies(items) {
+  const real = items.filter((x) => !x.demo);
+  const postIds = real.filter((x) => x.kind === "post").map((x) => x.id);
+  const actIds = real.filter((x) => x.kind === "activity").map((x) => x.id);
+  const rows = [];
+  const grab = async (col, ids) => {
+    if (!ids.length) return;
+    const { data } = await supabase.from("replies").select("*").in(col, ids).order("created_at");
+    rows.push(...(data ?? []));
+  };
+  await Promise.all([grab("post_id", postIds), grab("activity_id", actIds)]);
+  let faces = {};
+  if (rows.length) {
+    const { data: f } = await supabase.from("profiles").select("id,avatar_url").in("id", [...new Set(rows.map((r) => r.user_id))]);
+    faces = Object.fromEntries((f ?? []).map((x) => [x.id, x.avatar_url]));
+  }
+  const local = store().replies;
+  return items.map((x) => ({
+    ...x,
+    replies: x.demo
+      ? [...(x.replies ?? []), ...(local[keyOf(x)] ?? [])]
+      : rows.filter((r) => (x.kind === "post" ? r.post_id : r.activity_id) === x.id).map((r) => ({ ...r, avatar_url: faces[r.user_id] ?? null })),
+  }));
+}
+
+export async function addReply(item, me, body) {
+  const text = body.trim().slice(0, 280);
+  if (!text) return { error: { message: "Write a reply first." } };
+  if (item.demo) {
+    const s = store();
+    const r = { id: "local-" + Date.now(), user_id: me.id, name: me.name || "Resident", body: text, created_at: new Date().toISOString(), avatar_url: me.avatar_url ?? null, local: true };
+    (s.replies[keyOf(item)] ??= []).push(r);
+    save(s);
+    return { data: r };
+  }
+  const { data, error } = await supabase.from("replies")
+    .insert({ [targetCol(item)]: item.id, user_id: me.id, name: me.name || "Resident", body: text }).select().single();
+  return error ? { error } : { data: { ...data, avatar_url: me.avatar_url ?? null } };
+}
+
+export async function deleteReply(item, reply) {
+  if (reply.local) {
+    const s = store();
+    s.replies[keyOf(item)] = (s.replies[keyOf(item)] ?? []).filter((r) => r.id !== reply.id);
+    save(s);
+    return true;
+  }
+  const { error } = await supabase.from("replies").delete().eq("id", reply.id);
   return !error;
 }
 

@@ -541,3 +541,23 @@ img.avatar { display: block; }
 .b-elo .num { display: block; font-size: 44px; line-height: 1; }
 .b-elo small { font-size: 14px; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { .b-radar span, .live-dot.on, .b-clock.hot, .b-count { animation: none; } }
+
+/* ---- Replies ---- */
+.post-foot { gap: 4px; }
+.reply-btn { margin-left: 0; }
+.reply-btn.on { color: var(--red-ink); background: var(--tint); }
+.reply-btn.on svg { fill: none; animation: none; }
+.replies { display: grid; gap: 8px; margin-top: 10px; }
+.reply { display: flex; align-items: flex-start; gap: 8px; animation: page-in .3s var(--ease) both; }
+.reply .avatar { font-size: 12px; margin-top: 2px; }
+.reply-bubble { flex: 1; min-width: 0; background: var(--bg); border-radius: 4px 14px 14px 14px; padding: 8px 12px; }
+.reply-head { display: flex; align-items: baseline; gap: 8px; }
+.reply-head b { font-size: 13px; }
+.reply-bubble p { font-size: 14px; line-height: 1.4; color: var(--ink-2); margin-top: 2px; overflow-wrap: anywhere; }
+.reply-del { width: 36px; height: 36px; flex-shrink: 0; color: var(--muted); }
+.replies-more { justify-self: start; border: 0; background: none; padding: 0 2px; min-height: 36px; font: 700 13px var(--font); color: var(--muted); cursor: pointer; }
+.replies-more:hover { color: var(--ink); }
+.reply-form { display: flex; align-items: center; gap: 8px; }
+.reply-form input { width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 22px; padding: 0 14px; font: 15px var(--font); background: #fff; color: var(--ink); }
+.reply-form input:focus { outline: 2px solid var(--orange); outline-offset: 0; border-color: transparent; }
+.reply-form .btn { width: 44px; height: 44px; padding: 0; border-radius: 50%; flex-shrink: 0; }

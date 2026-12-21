@@ -6,6 +6,7 @@ import { km, kcal, fmt } from "../lib/metrics";
 import { demoFeed, demoPosts, demoMeetups } from "../lib/demo";
 import {
   listActivities, listPosts, createPost, deletePost, withLocalCheers, setCheer,
+  withReplies, addReply, deleteReply,
   listMeetups, withLocalJoins, createMeetup, setJoined, cancelMeetup,
   KINDS, HOST_POINTS, JOIN_POINTS,
 } from "../lib/social";
@@ -83,7 +84,76 @@ const what = (p) =>
 
 const effortOf = (p) => (p.type === "steps" ? p.value : p.value * (p.type === "squat" ? 10 : 15));
 
-function Item({ p, profile, home, onCheer, onDelete }) {
+// ----------------------------------------------------------------- Replies
+
+function Replies({ p, profile, open, setOpen, onAdd, onRemove, toast }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [all, setAll] = useState(false);
+  const input = useRef(null);
+  const list = p.replies ?? [];
+  const shown = all || list.length <= 2 ? list : list.slice(-2);
+  const ownsPost = p.user_id === profile.id;
+
+  useEffect(() => { if (open) input.current?.focus(); }, [open]);
+
+  async function send(e) {
+    e.preventDefault();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    const { data, error } = await addReply(p, profile, text);
+    setBusy(false);
+    if (error) return toast(error.message || "Couldn't send that reply.");
+    setText("");
+    setAll(true);
+    onAdd(p, data);
+  }
+
+  if (!list.length && !open) return null;
+  return (
+    <div className="replies">
+      {list.length > shown.length && (
+        <button className="replies-more" onClick={() => setAll(true)}>View all {list.length} replies</button>
+      )}
+      {shown.map((r) => (
+        <div key={r.id} className="reply">
+          <Avatar name={r.name} src={r.avatar_url} size={28} />
+          <div className="reply-bubble">
+            <div className="reply-head">
+              <b>{r.user_id === profile.id ? "You" : r.name}</b>
+              <span className="tiny">{ago(r.created_at)}</span>
+            </div>
+            <p>{r.body}</p>
+          </div>
+          {(r.user_id === profile.id || (ownsPost && !p.demo)) && (
+            <button className="icon-btn reply-del" aria-label={`Delete reply from ${r.name}`} onClick={() => onRemove(p, r)}>
+              <Icon name="trash" size={15} />
+            </button>
+          )}
+        </div>
+      ))}
+      {open ? (
+        <form className="reply-form" onSubmit={send}>
+          <Avatar name={profile.name} src={profile.avatar_url} size={28} />
+          <label className="grow">
+            <span className="sr-only">Reply to {p.name}</span>
+            <input ref={input} value={text} maxLength={280} onChange={(e) => setText(e.target.value)}
+              placeholder={`Reply to ${p.user_id === profile.id ? "your post" : p.name}…`} enterKeyHint="send" />
+          </label>
+          <button className="btn btn-primary btn-sm" disabled={busy || !text.trim()} aria-label="Send reply">
+            <Icon name="send" size={16} />
+          </button>
+        </form>
+      ) : (
+        <button className="replies-more" onClick={() => setOpen(true)}>Write a reply…</button>
+      )}
+    </div>
+  );
+}
+
+function Item({ p, profile, home, onCheer, onDelete, onReply, onDeleteReply, toast }) {
+  const [open, setOpen] = useState(false);
+  const count = p.replies?.length ?? 0;
   const mine = p.user_id === profile.id;
   const t = townshipById(p.township);
   const local = p.township === home.township.id;
@@ -124,7 +194,12 @@ function Item({ p, profile, home, onCheer, onDelete }) {
           onClick={() => onCheer(p)} aria-label={`Cheer ${p.name}, ${p.cheers} cheers`}>
           <Icon name="heart" size={18} />{p.cheers > 0 ? p.cheers : ""} <span>{mine ? "cheers" : p.cheered ? "Cheered" : "Cheer"}</span>
         </button>
+        <button className={"cheer reply-btn" + (open ? " on" : "")} aria-expanded={open} onClick={() => setOpen((o) => !o)}
+          aria-label={`Reply to ${p.name}, ${count} replies`}>
+          <Icon name="chat" size={18} />{count > 0 ? count : ""} <span>Reply</span>
+        </button>
       </footer>
+      <Replies p={p} profile={profile} open={open} setOpen={setOpen} onAdd={onReply} onRemove={onDeleteReply} toast={toast} />
     </article>
   );
 }
@@ -135,7 +210,8 @@ function Feed({ profile, home, scope, toast }) {
   const load = useCallback(async () => {
     const [acts, posts] = await Promise.all([listActivities(profile.id), listPosts(profile.id)]);
     const demo = DEMO_MODE ? withLocalCheers([...demoFeed(), ...demoPosts()]) : [];
-    setItems([...acts, ...posts, ...demo].sort((a, b) => b.created_at.localeCompare(a.created_at)));
+    const all = [...acts, ...posts, ...demo].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    setItems(await withReplies(all));
   }, [profile.id]);
 
   useEffect(() => { load(); }, [load]);
@@ -155,17 +231,25 @@ function Feed({ profile, home, scope, toast }) {
     } else toast("Couldn't delete that post.");
   }
 
+  const sameItem = (a, b) => a.id === b.id && a.kind === b.kind;
+  const reply = (p, r) => setItems((xs) => xs.map((x) => (sameItem(x, p) ? { ...x, replies: [...(x.replies ?? []), r] } : x)));
+  async function removeReply(p, r) {
+    if (!confirm("Delete this reply?")) return;
+    if (!(await deleteReply(p, r))) return toast("Couldn't delete that reply.");
+    setItems((xs) => xs.map((x) => (sameItem(x, p) ? { ...x, replies: x.replies.filter((y) => y.id !== r.id) } : x)));
+  }
+
   const shown = (items ?? []).filter(inScope(scope, home));
 
   return (
     <>
-      <Composer profile={profile} home={home} toast={toast} onPosted={(p) => setItems((xs) => [p, ...(xs ?? [])])} />
+      <Composer profile={profile} home={home} toast={toast} onPosted={(p) => setItems((xs) => [{ ...p, replies: [] }, ...(xs ?? [])])} />
       <div className="feed">
         {!items && <div className="card"><p className="empty">Loading the feed…</p></div>}
         {items && shown.length === 0 && (
           <div className="card"><p className="empty">{scope === "all" ? "Nothing posted yet. Be the first." : `Nothing from ${home.township.short} yet. Post something or switch to All parks.`}</p></div>
         )}
-        {shown.map((p) => <Item key={p.kind + p.id} p={p} profile={profile} home={home} onCheer={cheer} onDelete={remove} />)}
+        {shown.map((p) => <Item key={p.kind + p.id} p={p} profile={profile} home={home} onCheer={cheer} onDelete={remove} onReply={reply} onDeleteReply={removeReply} toast={toast} />)}
       </div>
     </>
   );

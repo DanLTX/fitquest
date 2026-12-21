@@ -103,8 +103,18 @@ export function demoPosts() {
     name: NAMES[(i * 7 + 1) % NAMES.length], township: tid, body, photo_url: null,
     created_at: new Date(Date.now() - (i * 3.1 + r() * 2 + 0.4) * 36e5).toISOString(),
     cheers: Math.round(3 + r() * 20),
+    replies: (REPLIES[i] ?? []).map(([n, body], k) => ({
+      id: `demo-reply-${i}-${k}`, user_id: `demo-r${i}${k}`, name: NAMES[n], body, avatar_url: null,
+      created_at: new Date(Date.now() - (i * 3.1 + 0.3 - k * 0.15) * 36e5).toISOString(),
+    })),
   }));
 }
+
+// Demo replies under the first demo posts, by index into NAMES.
+const REPLIES = [
+  [[3, "I'm in! Meet at the main gate?"], [8, "Count me and my wife in too."]],
+  [[5, "Finally, it was so dark last week."]],
+];
 
 const PLANS = [
   ["Sunrise walk club", "walk", 1, 6.5, 30], ["Lunch-hour power walk", "walk", 1, 12.5, 15],
