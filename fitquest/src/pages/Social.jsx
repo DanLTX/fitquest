@@ -90,6 +90,7 @@ function Replies({ p, profile, open, setOpen, onAdd, onRemove, toast }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
+  const [menu, setMenu] = useState(null); // reply whose hidden Delete is showing
   const input = useRef(null);
   const list = p.replies ?? [];
   const shown = all || list.length <= 2 ? list : list.slice(-2);
@@ -115,23 +116,38 @@ function Replies({ p, profile, open, setOpen, onAdd, onRemove, toast }) {
       {list.length > shown.length && (
         <button className="replies-more" onClick={() => setAll(true)}>View all {list.length} replies</button>
       )}
-      {shown.map((r) => (
-        <div key={r.id} className="reply">
-          <Avatar name={r.name} src={r.avatar_url} size={28} />
-          <div className="reply-bubble">
+      {shown.map((r) => {
+        const canDelete = r.user_id === profile.id || (ownsPost && !p.demo);
+        const head = (
+          <>
             <div className="reply-head">
               <b>{r.user_id === profile.id ? "You" : r.name}</b>
               <span className="tiny">{ago(r.created_at)}</span>
             </div>
             <p>{r.body}</p>
+          </>
+        );
+        return (
+          <div key={r.id} className="reply">
+            <Avatar name={r.name} src={r.avatar_url} size={28} />
+            <div className="grow">
+              {canDelete ? (
+                // Delete stays tucked away: tap your reply (or one on your post) to show it.
+                <button className={"reply-bubble tappable" + (menu === r.id ? " open" : "")} aria-expanded={menu === r.id}
+                  aria-label={`Reply from ${r.name}: ${r.body}. Tap for options`} onClick={() => setMenu(menu === r.id ? null : r.id)}>
+                  {head}
+                </button>
+              ) : <div className="reply-bubble">{head}</div>}
+              {menu === r.id && (
+                <div className="reply-actions">
+                  <button className="danger" onClick={() => { setMenu(null); onRemove(p, r); }}><Icon name="trash" size={14} />Delete</button>
+                  <button onClick={() => setMenu(null)}>Cancel</button>
+                </div>
+              )}
+            </div>
           </div>
-          {(r.user_id === profile.id || (ownsPost && !p.demo)) && (
-            <button className="icon-btn reply-del" aria-label={`Delete reply from ${r.name}`} onClick={() => onRemove(p, r)}>
-              <Icon name="trash" size={15} />
-            </button>
-          )}
-        </div>
-      ))}
+        );
+      })}
       {open ? (
         <form className="reply-form" onSubmit={send}>
           <Avatar name={profile.name} src={profile.avatar_url} size={28} />
