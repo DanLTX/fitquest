@@ -1,19 +1,19 @@
 import Icon from "./Icon";
 
-const TABS = [
-  ["home", "Home", "home"],
-  ["exercise", "Train", "train"],
-  ["board", "Ranking", "trophy"],
-  ["rewards", "Rewards", "gift"],
-  ["dash", "Township", "chart"],
+export const TABS = [
+  ["home", "Today", "home"],
+  ["map", "Map", "map"],
+  ["train", "Train", "train"],
+  ["cup", "Cup", "trophy"],
+  ["social", "Social", "users"],
 ];
 
 export default function BottomNav({ tab, setTab }) {
   return (
-    <nav className="nav">
+    <nav className="nav" aria-label="Main">
       {TABS.map(([id, label, icon]) => (
-        <button key={id} className={tab === id ? "active" : ""} onClick={() => setTab(id)} aria-label={label}>
-          <Icon name={icon} size={20} />
+        <button key={id} className={tab === id ? "active" : ""} aria-current={tab === id ? "page" : undefined} onClick={() => setTab(id)}>
+          <span className="ico"><Icon name={icon} size={22} /></span>
           {label}
         </button>
       ))}

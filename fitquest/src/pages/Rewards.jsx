@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import Icon from "../components/Icon";
 
-export default function Rewards({ profile, refreshProfile }) {
+export default function Rewards({ profile, refreshProfile, toast }) {
   const [rewards, setRewards] = useState([]);
   const [claims, setClaims] = useState([]);
-  const [msg, setMsg] = useState("");
 
   async function load() {
     const r = await supabase.from("rewards").select("*").order("cost");
@@ -20,52 +20,42 @@ export default function Rewards({ profile, refreshProfile }) {
   useEffect(() => { load(); }, []);
 
   async function claim(r) {
-    if (profile.points < r.cost) return setMsg("Not enough points yet.");
+    if (profile.points < r.cost) return toast("Not enough points yet.");
     const { error } = await supabase.from("claims").insert({ user_id: profile.id, reward_id: r.id });
-    if (error) return setMsg(error.message);
+    if (error) return toast(error.message);
     await supabase.from("profiles").update({ points: profile.points - r.cost }).eq("id", profile.id);
     await refreshProfile();
     await load();
-    setMsg(`Claimed: ${r.title}`);
+    toast(`Claimed: ${r.title}`);
   }
 
   return (
-    <div>
+    <>
       <div className="balance">
-        <span>Your points</span>
-        <b>{profile.points}</b>
+        <div><span className="tiny" style={{ color: "rgba(255,255,255,.75)" }}>Your points</span><b className="num" style={{ display: "block" }}>{profile.points.toLocaleString()}</b></div>
+        <Icon name="coin" size={40} stroke={1.6} />
       </div>
 
+      <div className="sec"><h3>Township rewards</h3></div>
       <div className="card">
-        <h3>Rewards from local shops</h3>
+        {rewards.length === 0 && <p className="empty">No rewards listed yet. Township partners add them in Supabase.</p>}
         {rewards.map((r) => (
           <div key={r.id} className="row">
             <span className="logo-dot">{r.sponsor?.[0]}</span>
-            <div className="grow">
-              <b>{r.title}</b>
-              <div className="muted">{r.sponsor}</div>
-            </div>
-            <button className="btn btn-sm btn-forest" disabled={profile.points < r.cost} onClick={() => claim(r)}>
-              {r.cost} pts
-            </button>
+            <div className="grow"><b>{r.title}</b><div className="tiny">{r.sponsor}</div></div>
+            <button className="btn btn-sm btn-primary" disabled={profile.points < r.cost} onClick={() => claim(r)}>{r.cost} pts</button>
           </div>
         ))}
-        {msg && <p className="muted" style={{ marginTop: 10 }}>{msg}</p>}
       </div>
 
-      <div className="card">
-        <h3>My vouchers</h3>
-        {claims.length === 0 && <p className="empty">No vouchers yet. Earn points to claim one.</p>}
-        {claims.map((c) => (
+      <div className="sec"><h3>My vouchers</h3></div>
+      {claims.length === 0 ? <div className="card"><p className="empty">No vouchers yet. Earn points to claim one.</p></div>
+        : claims.map((c) => (
           <div key={c.id} className="voucher">
-            <div>
-              <b>{c.rewards?.title}</b>
-              <div className="muted">{c.rewards?.sponsor}</div>
-            </div>
+            <div><b>{c.rewards?.title}</b><div className="tiny">{c.rewards?.sponsor}</div></div>
             <code>FQ-{c.id}</code>
           </div>
         ))}
-      </div>
-    </div>
+    </>
   );
 }

@@ -1,9 +1,12 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { MISSIONS, startOfDay } from "../lib/scoring";
+import { socialToday } from "../lib/social";
+import Icon from "./Icon";
 
-export default function Missions({ profile, refreshProfile, refreshKey }) {
+export default function Missions({ profile, refreshProfile, refreshKey, toast }) {
   const [acts, setActs] = useState([]);
+  const [social, setSocial] = useState({ cheers: 0, joins: 0 });
 
   async function load() {
     const { data } = await supabase
@@ -12,6 +15,7 @@ export default function Missions({ profile, refreshProfile, refreshKey }) {
       .eq("user_id", profile.id)
       .gte("created_at", startOfDay());
     setActs(data ?? []);
+    setSocial(await socialToday(profile.id));
   }
 
   useEffect(() => { load(); }, [profile.points, refreshKey]);
@@ -20,30 +24,29 @@ export default function Missions({ profile, refreshProfile, refreshKey }) {
     const { error } = await supabase
       .from("activities")
       .insert({ user_id: profile.id, type: `mission:${m.id}`, value: m.points });
-    if (error) return alert(error.message);
+    if (error) return toast(error.message);
     await supabase.from("profiles").update({ points: profile.points + m.points }).eq("id", profile.id);
     await refreshProfile();
+    toast(`Mission done: +${m.points} points`);
   }
 
   return (
     <div className="card">
-      <h3>Daily missions</h3>
       {MISSIONS.map((m) => {
-        const value = m.measure(acts);
+        const value = m.measure(acts, social);
         const done = value >= m.goal;
         const claimed = acts.some((a) => a.type === `mission:${m.id}`);
         return (
-          <div key={m.id} className="row">
+          <div key={m.id} className="mission">
+            <div className="m-ico"><Icon name={m.icon} size={20} /></div>
             <div className="grow">
               <b>{m.title}</b>
-              <div className="bar-track">
-                <div className="bar-fill" style={{ width: Math.min(value / m.goal, 1) * 100 + "%" }} />
-              </div>
-              <div className="muted">{Math.min(value, m.goal).toLocaleString()} of {m.goal.toLocaleString()}</div>
+              <div className="bar-track"><div className="bar-fill" style={{ width: Math.min(value / m.goal, 1) * 100 + "%" }} /></div>
+              <div className="tiny">{Math.min(value, m.goal).toLocaleString()} of {m.goal.toLocaleString()}</div>
             </div>
             {claimed
-              ? <span className="muted">Claimed</span>
-              : <button className="btn btn-sm btn-forest" disabled={!done} onClick={() => claim(m)}>+{m.points} pts</button>}
+              ? <span className="done-tag"><Icon name="check" size={16} />Done</span>
+              : <button className={"btn btn-sm " + (done ? "btn-primary" : "btn-soft")} disabled={!done} onClick={() => claim(m)}>+{m.points}</button>}
           </div>
         );
       })}

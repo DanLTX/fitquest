@@ -1,16 +1,33 @@
-# React + Vite
+# FitQuest · Sime Darby Property townships
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A mobile web app (PWA) for the Sime Darby Property University Hackathon 2026, People theme:
+health, wellbeing, safety and community connection. Residents of SDP neighbourhoods walk their parks,
+count squats and push-ups with an on-device AI coach, cheer each other, meet up for group walks,
+and every verified step scores for their park, precinct and township in the **Township Cup**.
 
-Currently, two official plugins are available:
+## What's in it
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Today**: giant step tally against a personal goal, walk tracking with anti-cheat (speed, GPS vs steps, robotic cadence), live **heat and air** for the township (Open-Meteo) with the best walking hour, missions.
+- **Map**: real map (OpenStreetMap) of 9 SDP townships, sized by today's activity; zoom in for parks (with their Park Cup rank) and hazard pins.
+- **Train**: MediaPipe pose AI counts full-range reps, with a live skeleton and depth meter; suggests indoor training when it's hot or hazy.
+- **Cup**: **Park vs Park** (this week's steps per park, with a captain), township vs township, precinct vs precinct and your league. **Insights** for the township team: when residents move, hazards to fix, busiest parks.
+- **Social**: a township feed of walks and workouts with **cheers**, and **group walks**: host one at a park and time, neighbours join (points for both). Tap your points for **Rewards**.
+- **Report**: residents report hazards (dark streets, dengue water, broken paths…) with their location, for the township team.
 
-## React Compiler
+## Run it
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+npm install
+npm run dev            # https://localhost:5173 (and your LAN IP for phones)
+```
+Phones need HTTPS for the camera and motion sensors: open `https://<your-pc-ip>:5173` and accept the self-signed certificate.
 
-## Expanding the Oxlint configuration
+Local-only preview without signing in: `NO_SSL=1 npm run dev -- --port 5174`, then open `http://localhost:5174/?preview`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## Supabase
+
+`.env.local` needs `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Tables for reports (`supabase/migration-reports.sql`) and the social layer (`supabase/migration-social.sql`: cheers, group walks) are already applied to the project.
+
+## Demo mode
+
+`DEMO_MODE` in `src/lib/scoring.js` skips the park geofence and blends clearly labelled demo residents into the Cup, map and impact figures so the pitch is never empty. Turn it off for real use, and check park coordinates in `src/lib/townships.js` (several are marked `approx`).

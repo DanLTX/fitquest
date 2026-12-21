@@ -3,18 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1F5E45" />
+    <meta name="theme-color" content="#D91821" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <title>FitQuest</title>
+    <title>FitQuest · Sime Darby Property townships</title>
+    <meta name="description" content="Walk, train and report in your Sime Darby Property township. Walk with neighbours, join group walks and lead your park up the Cup." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div id="boot" style="min-height:100vh;display:grid;place-items:center;font:600 16px system-ui,sans-serif;color:#101418;background:#F4F5F7;text-align:center;padding:24px">Loading FitQuest…</div></div>
+    <script>
+      // If the app fails to start, show why instead of a blank page.
+      function fqBootError(msg) {
+        var b = document.getElementById("boot");
+        if (b) b.innerHTML = "<div><b>FitQuest couldn't start</b><br><small style='font-weight:400;color:#5b6470'>" + String(msg).replace(/</g, "&lt;") + "</small><br><br><button onclick='location.reload()' style='font:inherit;padding:10px 18px;border-radius:12px;border:0;background:#D91821;color:#fff'>Try again</button></div>";
+      }
+      window.addEventListener("error", function (e) { fqBootError(e.message || (e.target && e.target.src ? "Could not load " + e.target.src : "Unknown error")); }, true);
+      window.addEventListener("unhandledrejection", function (e) { fqBootError(e.reason && e.reason.message || e.reason); });
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
